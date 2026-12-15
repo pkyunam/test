@@ -30,3 +30,7 @@ node_modules/
 # 교안 자료(강사 장표 · 가이드 원문) — 로컬에만 두고 공개 레포에 올리지 않는다(2026-12-15 사람 결정)
 notes/*.JPG
 notes/guide.md
+
+# 하네스: DB 사본 · 목표 판 수집 결과(가이드 4장 TEST_STANDARD 8절)
+harness/db/
+harness/results/

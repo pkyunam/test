@@ -1,6 +1,6 @@
 # bakerydemo 현대화 — 하네스 (CLAUDE.md)
 
-> 상태: **초안 v0.2 (2026-12-15, 가이드 1 · 2장 반영)** — 참여자가 읽고 고친다. 「(나중 단계)」 표시는 `notes/guide.md`의 해당 장에서 채운다.
+> 상태: **초안 v0.3 (2026-12-15, 가이드 1~4장 반영)** — 참여자가 읽고 고친다. 「(나중 단계)」 표시는 `notes/guide.md`의 해당 장에서 채운다.
 > 이 파일은 매 지시마다 Claude가 가져가는 맥락이다. 규칙은 이 파일 한 곳에만 둔다. 다른 문서와 스킬은 「CLAUDE.md의 ○○을 따른다」라고 이 파일을 가리킨다.
 
 ---
@@ -26,6 +26,7 @@
 |---|---|---|
 | 레거시(원본, 기대값 수집용) | `.venv` (Py 3.10.22, 패키지는 `..\setup\lock-2022.txt` 38개 고정, pip 없음) | `.\.venv\Scripts\python.exe` |
 | 목표(현대화) | `.venv-new` (Py 3.12.16). **아직 없다**. ROADMAP 단계에서 만든다 | `.\.venv-new\Scripts\python.exe` |
+| UI 테스트 | `.venv-ui` (Py 3.12 + pytest + pytest-playwright + Chromium). **아직 없다**. 가이드 5장에서 설치 전에 묻는다. 앱 패키지는 설치하지 않고 실행 중인 서버를 밖에서 검사한다 | `.\.venv-ui\Scripts\python.exe` |
 
 - 패키지 조회와 설치는 uv로 한다: `py ..\setup\kituv.py pip list -p .venv`. **설치와 제거는 실행 전에 사람에게 묻는다.**
 - 레거시 서버: `.\.venv\Scripts\python.exe manage.py runserver 8040` → http://127.0.0.1:8040/
@@ -114,7 +115,7 @@
 7. **선별 실행**: 바뀐 파일 → `FEATURE_MAP.md` → 해당 기능의 테스트만 먼저 돌린다. 매핑에 없거나 「공용」인 파일이 바뀌면 전체를 돌린다. 단계 끝과 병합 전에는 항상 전체 회귀 테스트를 돌린다.
 8. **기대값의 출처**: 레거시 사이트가 실제로 낸 값을 쓴다. 버그로 의심되는 값은 기대값으로 굳히지 않고 체크리스트에 「의심」으로 따로 적은 뒤 사람에게 묻는다.
 
-세부 기준(Fixture, Factory의 위치와 이름 등)은 `notes/TEST_STANDARD.md`에서 정한다(나중 단계).
+세부 기준(Fixture, Factory, Parameterized, 스냅샷, UI, 실행 명령)은 **`notes/TEST_STANDARD.md`(확정 v1)를 따른다.**
 
 ---
 
@@ -148,13 +149,16 @@ bakerydemo/
 │  ├─ settings.json          권한 규칙 (나중 단계)
 │  └─ skills/<이름>/SKILL.md  테스트 구축 · 코드 리뷰 등 (가이드 5 · 7장)
 ├─ notes/                    md 문서(위 「md 파일 작성 체계」)
-├─ harness/                  검증 도구 (가이드 3 · 6장)
+├─ harness/                  검증 도구 (가이드 4 · 6장)
 │  ├─ check_ids.py           ID 형식 · 중복 · 누락 · 끊어진 참조 검사
 │  ├─ select_tests.py        git diff → FEATURE_MAP → 실행할 테스트 라벨
-│  └─ expected/              레거시에서 뽑은 기대값(예: API 응답 스냅샷, 페이지/이미지 수)
-└─ bakerydemo/tests/         기능 중심 테스트 패키지
-   ├─ factories.py · fixtures.py · checks.py   공통 도우미
-   └─ test_<domain>.py        도메인별 기능 테스트
+│  ├─ settings_copy.py · snapshot.py · compare.py   DB 사본 스냅샷 수집과 비교
+│  ├─ expected/              레거시에서 뽑은 기대값(API 응답, 데이터 행)
+│  └─ db/ · results/         DB 사본, 목표 판 수집 결과 (git 무시)
+├─ bakerydemo/tests/         기능 중심 테스트 패키지 (Django 러너)
+│  ├─ compat.py · factories.py · fixtures.py · checks.py · legacy.py   공통 도우미와 기대값
+│  └─ test_<domain>.py        도메인별 기능 테스트
+└─ ui_tests/                 Playwright UI 테스트 (`.venv-ui`, __init__.py 없음)
 ```
 - 위치와 이름이 정해지지 않은 것은 해당 단계에서 사람에게 묻고 확정한다.
 
@@ -178,12 +182,14 @@ bakerydemo/
 ### 고칠 때의 기준
 - 원인에 직접 관련된 코드만 고친다. 어떤 입력에도 맞는 일반적인 코드로 고친다. 테스트 데이터 값에 맞춘 분기나 상수는 테스트를 속이는 것이다.
 - 유저 화면의 결과(글자, 링크, 순서, 동작)와 `/api/v2/pages/`의 항목 이름과 값은 바뀌면 안 된다. 내부 구현은 바뀌어도 된다.
+- **판 올리기 제약**(2026-12-15 결정, TEST_STANDARD U-03): `bakerydemo/locations/models.py`는 모듈 수준 `datetime.now()`로 지금 시각을 얻는 방식을 유지한다. 테스트의 시각 고정 도우미가 이 이름을 바꿔 끼우기 때문이다. 지킬 수 없으면 고치기 전에 사람에게 묻는다.
 - 파일은 편집 도구로만 고친다. 셸이나 스크립트로 소스 파일을 쓰지 않는다.
 - 임시 파일은 세션 scratchpad에 둔다. 저장소 안에 임시 스크립트를 남기지 않는다.
 
 ### git
 - `git commit`, `git tag`, `git push`는 **요청받았을 때만** 한다. 원격이 **Public**이므로 push 전에는 시크릿과 개인 정보를 점검한다.
-- 기준 태그(이름은 나중에 정한다. 예: `baseline-tests`) 뒤의 `git diff`로 테스트와 기대값이 그대로인지 확인한다.
+- 기준 태그는 **`baseline-tests`**다(2026-12-15 결정). 레거시에서 테스트가 모두 통과하고 스냅샷 수집을 마친 커밋에 단다. 그 뒤로는 `git diff baseline-tests`로 테스트와 기대값이 그대로인지 확인한다.
+- 기준 태그 뒤에 고치면 안 되는 범위에는 `bakerydemo/tests/`, `ui_tests/`, `harness/expected/`가 모두 들어간다.
 - 저장소에는 upstream 데모 값이 하드코딩돼 있다(`settings/base.py`의 `SECRET_KEY`와 `GOOGLE_MAP_API_KEY`, `docker-compose.yml`의 `changeme`). 이 값들은 공개 데모 값이며 운영에 쓰지 않는다. 새 시크릿을 저장소에 넣지 않는다.
 
 ### 명령 실행
