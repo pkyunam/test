@@ -1,6 +1,6 @@
 # 기능 중심 체크리스트 — bakerydemo 레거시 (Wagtail 2.16.3)
 
-> 상태: **초안 (2026-12-15)**. 가이드 3장 결과물이고, 사람이 검토해서 확정한다.
+> 상태: **확정 v1 (2026-12-15)**. 가이드 3장 결과물이다. D-01~06은 추천안대로 결정했다(17절). Playwright MCP로 UI 항목을 확인했다.
 > 근거: 세 관점(기능 / 연계·데이터·판 민감도 / 보안·비정상 입력) 서브에이전트가 병렬로 분석했고, 메인이 종합했다. 관측 방법은 세 가지다: 레거시 서버(8040)에 보낸 GET, 읽기 전용 `manage.py shell`, 코드(file:line). POST는 하지 않았다.
 > 이 단계에서는 테스트 코드, 테스트 데이터, 소스 코드를 만들거나 바꾸지 않았다(가이드 3장 9번).
 
@@ -66,7 +66,11 @@
 - 기대: 처음에는 메뉴 링크가 보이지 않는다 → 클릭하면 6개가 보인다 → 다시 클릭하면 숨는다. 열린 메뉴의 링크를 클릭하면 그 화면으로 간다. 폭 ≥ 768px에서는 ☰와 상관없이 메뉴가 보인다.
 - 근거: `header.html:8`(`data-toggle="collapse" data-target="#main-navigation"`) · `base.html:42-43`(jQuery 1.12.4, bootstrap.min.js 3.3.7) · bootstrap.css `@media (min-width:768px)`
 - 커버리지: 정(열기/닫기) · 경(767px / 768px) · 비(JS를 불러오지 못하면 열리지 않음)
-- 비고: **Playwright MCP로 아직 확인하지 못했다**(세션 재시작 뒤 확인한다). [판] jQuery와 bootstrap.js를 교체하는 핵심 대상이다. 「보이는지」만 확인하고 class나 `aria-expanded`는 확인하지 않는다.
+- 관측(Playwright MCP, 2026-12-15, `/breads/bhakri/`):
+  - 400px: 처음에는 메뉴 링크 0개가 보이고 ☰ 단추가 보인다. 클릭하면 Breads, Locations, Blog, Gallery, Contact Us, About 6개가 보인다. 다시 클릭하면 숨는다.
+  - 767px: 메뉴가 숨겨져 있고 ☰ 단추가 보인다.
+  - 768px: 메뉴가 보이고 ☰ 단추는 숨는다.
+- 비고: [판] jQuery와 bootstrap.js를 교체하는 핵심 대상이다. 「보이는지」만 확인하고 class나 `aria-expanded`는 확인하지 않는다.
 
 ### F-NAV-004 헤더 검색창에 검색어를 넣고 Enter를 누르면 검색 결과 화면으로 간다 (FUNC · INT)
 - 기대: 폼 `action="/search" method="get"`, 입력 이름은 `q`다. `/search?q=x`는 301로 `/search/?q=x`로 가고, 쿼리는 유지된다.
@@ -241,7 +245,7 @@
   - 누: origin이나 type이 NULL이면 그 블록이 없다.
   - 상: **재료**는 실데이터의 빵 11개가 모두 0개라 「Ingredients」가 어디에도 나오지 않는다. 테스트 데이터로 재료 2개를 넣고 이름이 나열되는지 확인한다(미관측).
 - 근거: `templates/breads/bread_page.html:10-58`
-- 비고: [의심 Q-11] 같은 이미지가 두 번 들어 있다(`hidden-md-up`/`hidden-md-down`은 Bootstrap 4 클래스). 화면에 두 번 보이는지는 UI로 확인한다.
+- 비고: HTML에는 같은 이미지가 두 번 들어 있지만(`hidden-md-up`/`hidden-md-down`), **화면에는 한 장만 보인다**(Playwright로 400, 768, 1280px에서 확인). 그래서 의심에서 뺐다. [판] 이 클래스들은 Bootstrap을 교체하면 바뀔 수 있다. 「보이는 대표 이미지가 1장」을 UI로 확인한다.
 
 ---
 
@@ -583,10 +587,10 @@ FooterText(독립)
 | Q-05 | 검색 오탐(이미지 id와 페이지 id 충돌: "Rye" → Bagel) | DB 검색 백엔드 | F-SEARCH-001 |
 | Q-06 | 빵 페이지 링크 `?page=&amp;page=N`. 1페이지여도 페이지 영역이 보임 | `includes/pagination.html` | F-BREAD-002 |
 | Q-07 | 검색 결과에 페이지 링크가 없음 | `search_results.html` | F-SEARCH-004 |
-| Q-08 | 헤더 돋보기 아이콘이 `href="#"`라서 검색이 제출되지 않음 | `header.html:15-20` | F-NAV-004 |
+| Q-08 | 헤더 돋보기 아이콘이 `href="#"`라서(브라우저로 확인) 클릭해도 검색이 제출되지 않음(「추측」: 클릭 결과는 확인하지 않음) | `header.html:15-20` | F-NAV-004 |
 | Q-09 | 문의 폼에서 subject 말고는 오류 문구가 화면에 표시되지 않음 | `form_page.html:29-48` | F-CONTACT-003 |
 | Q-10 | 홈 섹션1의 help_text는 「three」인데 실제로는 4개를 보여 줌 | `base/models.py:214` · `home_page.html:43` | F-HOME-003 |
-| Q-11 | 빵 상세 이미지가 두 번 나옴(BS4 클래스, 「추측」). 캡션이 비어도 ` - ` 출력 | `bread_page.html` · `image_block.html:5` | F-BREAD-003 · F-PAGE-003 |
+| Q-11 | 이미지 캡션이 비어도 ` - `가 출력됨. (빵 상세 이미지 중복은 화면 확인 결과 한 장만 보여 해소) | `image_block.html:5` | F-PAGE-003 |
 | Q-12 | 정렬이 정해지지 않은 쿼리: 갤러리, FooterText.first(), 같은 날짜의 블로그 글. Höfn의 정렬 위치 | 여러 곳 | F-PAGE-001 · F-NAV-006 · F-BLOG-001 · F-LOCATION-001 |
 | Q-13 | `/api/v2/pages/abc/`는 JSON이 아니라 HTML 404를 냄. API와 sitemap의 URL이 Site 포트 8000을 가리킴 | — | F-API-004 · F-API-001 · F-PAGE-005 |
 
@@ -600,7 +604,7 @@ FooterText(독립)
 ---
 
 ## 15. 확인하지 못한 것
-- 브라우저 동작: ☰ 메뉴(F-NAV-003), 빵 이미지 중복 표시(Q-11), 돋보기 클릭(Q-08), 지도. Playwright MCP 연결 후 확인한다.
+- 브라우저 동작: ☰ 메뉴(F-NAV-003)와 빵 이미지(Q-11)는 Playwright MCP로 확인했다. 돋보기 클릭 결과와 지도 로드는 확인하지 않았다.
 - 실제 POST 응답: 문의 감사 화면과 오류 화면, CSRF 403. 테스트 DB에서 처음 확인한다.
 - 레거시 서버에 `?q=` 검색 HTML을 요청하지 않았다(ORM과 템플릿으로 추론).
 - DEBUG=False에서의 404/500 화면, 비공개 페이지, private, draft 동작. 테스트 데이터로 처음 확인한다.
@@ -620,10 +624,10 @@ FooterText(독립)
   - 데이터 → DATA-001~004
 - **중복**: 이스케이프는 SEARCH-003, 접근 거절은 CONTACT-004와 API-004로 관점이 다르게 나뉘어 있다. 겹치지 않는다.
 - **데이터 구축 가능성**: 모든 FUNC/INT는 Factory로 만들 수 있다. 시각 고정(LOCATION-003)과 13개 데이터(BREAD-002)는 도우미가 필요하다. DATA와 API 값 비교는 DB 사본 방식이 필요하다(D-03).
-- **커버리지가 약한 곳**: UI(브라우저 3건)는 MCP 연결 후 보강해야 한다. SEARCH의 결과 「집합」은 백엔드 의존이라 포함 관계로만 확인한다.
+- **커버리지가 약한 곳**: UI 중 ☰ 메뉴는 확인했다. 지도는 D-06에 따라 HTML만 확인한다. SEARCH의 결과 「집합」은 백엔드 의존이라 포함 관계로만 확인한다.
 
-## 17. 사람이 정할 것 (D-xx)
-| ID | 질문 | 추천안 |
+## 17. 결정 (D-xx) — 2026-12-15 사람이 추천안대로 결정
+| ID | 질문 | 결정 |
 |---|---|---|
 | D-01 | DOMAIN에 `SEC`(공개 상태, 접근, 보안 응답)를 추가할까? | 추가 |
 | D-02 | 의심 Q-01~03(영업 상태 버그, 태그 화면, 검색 500)을 어떻게 다룰까? | 기대값에 넣지 않고 「의심」으로 남긴다. 판을 올리면서 저절로 바뀌어도 실패로 보지 않는다. 고칠지는 이관 뒤 별도 과제로 정한다 |

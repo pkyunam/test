@@ -26,3 +26,7 @@ node_modules/
 .claude/settings.local.json
 .ruff_cache/
 .pytest_cache/
+
+# 교안 자료(강사 장표 · 가이드 원문) — 로컬에만 두고 공개 레포에 올리지 않는다(2026-12-15 사람 결정)
+notes/*.JPG
+notes/guide.md
